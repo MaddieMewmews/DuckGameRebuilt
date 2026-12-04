@@ -55,6 +55,14 @@ jobs:
       - name: Build without AutoUpdater
         run: msbuild /m /p:Configuration=Release .
 
+      - name: Save non-AutoUpdater build for the aarch64 AppImage job
+        uses: actions/upload-artifact@v4
+        with:
+          name: dg-release-bin
+          path: ./bin
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Build SDL3 for AppImage
         uses: libsdl-org/setup-sdl@main
         id: sdl
@@ -116,3 +124,45 @@ jobs:
         env:
           STEAM_ACCOUNT_NAME: "DuckGameRebuilt"
           STEAM_PASSWORD: ${{ secrets.STEAM_PASS }}
+
+  appimage_aarch64:
+    # Needs the saved build from the job above. `!cancelled()` lets this still run
+    needs: build_and_release
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04-arm
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download build output
+        uses: actions/download-artifact@v4
+        with:
+          name: dg-release-bin
+          path: ./bin
+
+      - name: Install Mono (aarch64)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-complete libgdiplus zsync
+
+      - name: Build SDL3 for AppImage
+        uses: libsdl-org/setup-sdl@main
+        id: sdl
+        with:
+          install-linux-dependencies: true
+          version: 3-latest
+
+      - name: Create aarch64 AppImage
+        run: |
+          export ARCH=aarch64
+          export SDL_PREFIX="${{ steps.sdl.outputs.prefix }}"
+          bash ./.github/workflows/create-appimage.sh
+
+      - name: Upload aarch64 AppImage to release
+        uses: svenstaro/upload-release-action@v2
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          file: ./DuckGameRebuilt-aarch64.AppImage*
+          file_glob: true
+          overwrite: true
