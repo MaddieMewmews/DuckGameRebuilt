@@ -1,8 +1,8 @@
 name: Build, Zip, and Release
 
 on:
+  workflow_dispatch:
   release:
-    branches: [ "master" ]
     types: [published]
 
 jobs:
@@ -41,6 +41,7 @@ jobs:
           cd ./DuckGameRebuilt && zip -r ../DuckGameRebuilt.zip ./* && cd ..
 
       - name: Upload binaries to release
+        if: github.event_name == 'release'
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
@@ -76,8 +77,14 @@ jobs:
           sudo apt-get install -y libfuse2 zsync
           export SDL_PREFIX="${{ steps.sdl.outputs.prefix }}"
           bash ./.github/workflows/create-appimage.sh
+      - name: Keep AppImage as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DuckGameRebuilt.AppImage
+          path: ./DuckGameRebuilt.AppImage*
 
       - name: Upload binaries to release
+        if: github.event_name == 'release'
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
@@ -102,6 +109,7 @@ jobs:
       # string early and steamcmd fails to parse the file. Swap out the characters
       # that VDF treats specially before handing the notes over.
       - name: Sanitize release notes for Steam changenote
+        if: github.event_name == 'release'
         id: changenote
         env:
           RELEASE_BODY: ${{ github.event.release.body }}
@@ -116,6 +124,7 @@ jobs:
 
       - name: Update DGR mod
         uses: AnarkisGaming/workshop@v1
+        if: github.event_name == 'release'
         with:
           appID: 312530
           publishedFileID: ${{ vars.WORKSHOP_ID }}
@@ -159,7 +168,14 @@ jobs:
           export SDL_PREFIX="${{ steps.sdl.outputs.prefix }}"
           bash ./.github/workflows/create-appimage.sh
 
+      - name: Keep AppImage as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DuckGameRebuilt-aarch64.AppImage
+          path: ./DuckGameRebuilt-aarch64.AppImage*
+
       - name: Upload aarch64 AppImage to release
+        if: github.event_name == 'release'
         uses: svenstaro/upload-release-action@v2
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
